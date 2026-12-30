@@ -8,19 +8,64 @@ initializeApp({
 });
 const db = getFirestore();
 const bp = require("body-parser");
-const ejs = require("ejs")
 app.use(bp.json());
 app.use(bp.urlencoded({ extended: true }));
 app.set('view engine', 'ejs');
 const axios = require('axios');
-const { messaging } = require('firebase-admin');
 app.use(express.static("public"));
 var passwordHash = require('password-hash');
+const weatherCache = new Map();
+const weatherRequests = new Map();
+const WEATHER_CACHE_TTL_MS = 5 * 60 * 1000;
+const WEATHER_TIMEOUT_MS = 5 * 1000;
+// Shown when the weather service fails, times out, or WEATHER_API_KEY is not set.
+const WEATHER_UNAVAILABLE = { temp: '--', climate: 'Weather unavailable', humidity: '--', windspeed: '--' };
+
+function getWeather(query) {
+    const cached = weatherCache.get(query);
+    if (cached && cached.expiresAt > Date.now()) {
+        return Promise.resolve(cached.data);
+    }
+
+    if (weatherRequests.has(query)) {
+        return weatherRequests.get(query);
+    }
+
+    const Api = process.env.WEATHER_API_KEY ? `https://api.weatherapi.com/v1/current.json?key=${encodeURIComponent(process.env.WEATHER_API_KEY || '')}&q=${query}&aqi=no` : null;
+    if (!Api) {
+        return Promise.reject(new Error('WEATHER_API_KEY is not set'));
+    }
+    const request = axios.get(Api, { timeout: WEATHER_TIMEOUT_MS }).then((response) => {
+        const current = response.data.current;
+        const data = {
+            temp: current.temp_c,
+            climate: current.condition.text,
+            humidity: current.humidity,
+            windspeed: current.wind_kph
+        };
+        weatherCache.set(query, { data, expiresAt: Date.now() + WEATHER_CACHE_TTL_MS });
+        return data;
+    }).finally(() => {
+        weatherRequests.delete(query);
+    });
+
+    weatherRequests.set(query, request);
+    return request;
+}
+
+function renderDestination(res, view, query) {
+    getWeather(query)
+        .then((weather) => res.render(view, weather))
+        .catch((error) => {
+            console.error('weather unavailable for', query, '-', error.code || error.message);
+            res.render(view, WEATHER_UNAVAILABLE);
+        });
+}
 app.get('/signup', function (req, res) {  
     res.render(__dirname+'/views/'+'sign.ejs',{Response:""})  
     }) ;
 app.post('/login', function (req, res) {  
-        db.collection('data').where('Email','==',req.body.email)
+        db.collection('data').where('Email','==',req.body.email).limit(1)
         .get()
         .then((docs)=>{
                 if(docs.size>0){
@@ -38,7 +83,13 @@ app.post('/login', function (req, res) {
                                 
                         
                             })
-                        res.render(__dirname+'/views/'+'login.ejs',{Response:"Successfully Registered!!!"});
+                            .then(() => {
+                                res.render(__dirname+'/views/'+'login.ejs',{Response:"Successfully Registered!!!"});
+                            })
+                            .catch((error) => {
+                                console.error('signup not saved:', error.code || error.message);
+                                res.render(__dirname+'/views/'+'sign.ejs',{Response:"Registration failed. Please try again."});
+                            });
 
                 }
         }
@@ -73,186 +124,45 @@ app.post('/login', function (req, res) {
               
                 
                     
-app.get('/araku', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=araku&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("araku", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/bhadrachalam', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=bhadrachalam&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("bhadrachalam", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/birlamandir', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=hyderabad&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("birlamandir", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });  
-app.get('/charminar', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=hyderabad&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("charminar", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/cochin', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=cochin&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("cochin", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/coimbatore', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=coimbatore&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("coimbator", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/gokarna', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=gokarna&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("gokarna", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });  
-app.get('/golconda', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=golconda&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("golconda", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });  
-app.get('/hampi', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=hampi&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("hampi", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });  
-app.get('/kabini', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=kabini&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("kabini", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });  
-app.get('/kanyakumari', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=kanyakumari&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("kanyakumari", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/kodaikanal', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=kodaikanal&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("kodaikanal", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/kollam', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=kollam&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("kollam", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/madurai', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=madurai&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("madurai", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/chikmagalur', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=chikmagalur&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("chikmagalur", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/munnar', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=munnar&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("munnar", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/mysore', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=mysore&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("mysore", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/nandihills', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=nandi hills&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("nandihills", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/ooty', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=ooty&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("ooty", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/papikondhalu', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=papikondalu hills&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("papikondhalu", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/pondicherry', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=pondicherry&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("pondicherry", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/rajahmundry', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=rajahmundry&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("rajahmundry", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/tirupati', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=tirupati&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("tirupati", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/trissur', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=trissur&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("trissur", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/trivandrum', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=trivandrum&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("trivandrum", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/vanjangi', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=vanjangi hills&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("vanjangi", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        });
-app.get('/vijayawada', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=vijayawada&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("vijayawada", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/vizag', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=visakhapatnam&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("vizag", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/warangal', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=warangal&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("warangal", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
-app.get('/wayanad', function (req, res) {  
-        const Api = `https://api.weatherapi.com/v1/current.json?key=***REMOVED***&q=kerala&aqi=no`;
-                axios.get(Api).then((response) => {
-                  res.render("wayanad", {temp:response.data.current.temp_c, climate:response.data.current.condition.text,humidity:response.data.current.humidity,windspeed:response.data.current.wind_kph});
-                }); 
-        }); 
+// route name -> { view: template in views/ (without .ejs), query: WeatherAPI location }
+const destinationWeatherQueries = {
+    araku: { view: 'araku', query: 'araku' },
+    bhadrachalam: { view: 'bhadrachalam', query: 'bhadrachalam' },
+    birlamandir: { view: 'birlamandir', query: 'hyderabad' },
+    charminar: { view: 'charminar', query: 'hyderabad' },
+    cochin: { view: 'cochin', query: 'cochin' },
+    coimbatore: { view: 'coimbator', query: 'coimbatore' },
+    gokarna: { view: 'gokarna', query: 'gokarna' },
+    golconda: { view: 'golconda', query: 'golconda' },
+    hampi: { view: 'hampi', query: 'hampi' },
+    kabini: { view: 'kabini', query: 'kabini' },
+    kanyakumari: { view: 'kanyakumari', query: 'kanyakumari' },
+    kodaikanal: { view: 'kodaikanal', query: 'kodaikanal' },
+    kollam: { view: 'kollam', query: 'kollam' },
+    madurai: { view: 'madurai', query: 'madurai' },
+    chikmagalur: { view: 'chikmagalur', query: 'chikmagalur' },
+    munnar: { view: 'munnar', query: 'munnar' },
+    mysore: { view: 'mysore', query: 'mysore' },
+    nandihills: { view: 'nandihills', query: 'nandi hills' },
+    ooty: { view: 'ooty', query: 'ooty' },
+    papikondhalu: { view: 'papikondhalu', query: 'papikondalu hills' },
+    pondicherry: { view: 'pondicherry', query: 'pondicherry' },
+    rajahmundry: { view: 'rajahmundry', query: 'rajahmundry' },
+    tirupati: { view: 'tirupati', query: 'tirupati' },
+    trissur: { view: 'trissur', query: 'trissur' },
+    trivandrum: { view: 'trivandrum', query: 'trivandrum' },
+    vanjangi: { view: 'vanjangi', query: 'vanjangi hills' },
+    vijayawada: { view: 'vijayawada', query: 'vijayawada' },
+    vizag: { view: 'vizag', query: 'visakhapatnam' },
+    warangal: { view: 'warangal', query: 'warangal' },
+    wayanad: { view: 'wayanad', query: 'kerala' }
+};
+
+Object.entries(destinationWeatherQueries).forEach(([route, { view, query }]) => {
+    app.get(`/${route}`, function (req, res) {
+        renderDestination(res, view, query);
+    });
+});
 app.get('/andhra', function (req, res) {  
         res.render(__dirname+'/andhra.ejs')  
         }); 

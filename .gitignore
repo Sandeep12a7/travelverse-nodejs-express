@@ -1,1 +1,6 @@
 key1.json
+
+# Local environment variables (WeatherAPI key)
+.env
+.env.*
+!.env.example
