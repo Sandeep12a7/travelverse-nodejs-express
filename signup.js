@@ -1,18 +1,88 @@
 var express = require('express'); 
 var app = express();
-const { initializeApp, cert } = require('firebase-admin/app');
-const { getFirestore} = require('firebase-admin/firestore');
-var serviceAccount = require("./key1.json");
-initializeApp({
-    credential: cert(serviceAccount)
-});
-const db = getFirestore();
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+// Vercel has no persistent filesystem. This fallback is only used when
+// Firebase credentials are unavailable; accounts disappear with the instance.
+function createTemporaryDb() {
+    const file = path.join(os.tmpdir(), 'travelverse-signups.jsonl');
+    let memory = [];
+    let diskFailed = false;
+
+    function load() {
+        if (diskFailed) return memory;
+        try {
+            memory = fs.existsSync(file)
+                ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line))
+                : memory;
+        } catch (error) {
+            diskFailed = true;
+            console.error('temporary signup read failed:', error.code || error.name);
+        }
+        return memory;
+    }
+
+    return {
+        collection() {
+            return {
+                where(field, op, value) {
+                    let max = Infinity;
+                    const query = {
+                        limit(n) { max = n; return query; },
+                        async get() {
+                            const docs = load().filter(user => user[field] === value)
+                                .slice(0, max).map(user => ({ data: () => user }));
+                            return { size: docs.length, forEach(fn) { docs.forEach(fn); } };
+                        }
+                    };
+                    return query;
+                },
+                async add(user) {
+                    const users = load().slice();
+                    users.push(user);
+                    memory = users;
+                    try {
+                        fs.appendFileSync(file, JSON.stringify(user) + '\n', { mode: 0o600 });
+                    } catch (error) {
+                        // Keep the account in memory if /tmp cannot be written.
+                        diskFailed = true;
+                        console.error('temporary signup write failed:', error.code || error.name);
+                    }
+                }
+            };
+        }
+    };
+}
+
+let db;
+let temporaryAccounts = false;
+const firebaseFile = path.join(__dirname, 'key1.json');
+const firebaseConfigured = Boolean(process.env.FIREBASE_SERVICE_ACCOUNT) || fs.existsSync(firebaseFile);
+
+if (process.env.VERCEL && !firebaseConfigured) {
+    temporaryAccounts = true;
+    db = createTemporaryDb();
+    console.warn('Firebase is not configured; Vercel signups use temporary storage.');
+} else {
+    const { initializeApp, cert } = require('firebase-admin/app');
+    const { getFirestore } = require('firebase-admin/firestore');
+    const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+        ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+        : JSON.parse(fs.readFileSync(firebaseFile, 'utf8'));
+    initializeApp({
+        credential: cert(serviceAccount)
+    });
+    db = getFirestore();
+}
 const bp = require("body-parser");
 app.use(bp.json());
 app.use(bp.urlencoded({ extended: true }));
 app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
 const axios = require('axios');
-app.use(express.static("public"));
+app.use(express.static(path.join(__dirname, "public")));
 var passwordHash = require('password-hash');
 const weatherCache = new Map();
 const weatherRequests = new Map();
@@ -61,6 +131,9 @@ function renderDestination(res, view, query) {
             res.render(view, WEATHER_UNAVAILABLE);
         });
 }
+app.get('/', function (req, res) {
+    res.redirect('/login');
+});
 app.get('/signup', function (req, res) {  
     res.render(__dirname+'/views/'+'sign.ejs',{Response:""})  
     }) ;
@@ -84,7 +157,7 @@ app.post('/login', function (req, res) {
                         
                             })
                             .then(() => {
-                                res.render(__dirname+'/views/'+'login.ejs',{Response:"Successfully Registered!!!"});
+                                res.render(__dirname+'/views/'+'login.ejs',{Response: temporaryAccounts ? "Successfully Registered!!! This demo account is temporary and may be removed." : "Successfully Registered!!!"});
                             })
                             .catch((error) => {
                                 console.error('signup not saved:', error.code || error.message);
@@ -93,6 +166,12 @@ app.post('/login', function (req, res) {
 
                 }
         }
+})
+.catch((error) => {
+    console.error('signup failed:', error.code || error.message);
+    if (!res.headersSent) {
+        res.render(__dirname+'/views/'+'sign.ejs',{Response:"Registration failed. Please try again."});
+    }
 })
     });
 
@@ -132,10 +211,10 @@ const destinationWeatherQueries = {
     charminar: { view: 'charminar', query: 'hyderabad' },
     cochin: { view: 'cochin', query: 'cochin' },
     coimbatore: { view: 'coimbator', query: 'coimbatore' },
-    gokarna: { view: 'gokarna', query: 'gokarna' },
-    golconda: { view: 'golconda', query: 'golconda' },
+    gokarna: { view: 'gokarna', query: '14.5500,74.3167' },
+    golconda: { view: 'golconda', query: 'hyderabad' },
     hampi: { view: 'hampi', query: 'hampi' },
-    kabini: { view: 'kabini', query: 'kabini' },
+    kabini: { view: 'kabini', query: '11.9380,76.3500' },
     kanyakumari: { view: 'kanyakumari', query: 'kanyakumari' },
     kodaikanal: { view: 'kodaikanal', query: 'kodaikanal' },
     kollam: { view: 'kollam', query: 'kollam' },
@@ -143,19 +222,19 @@ const destinationWeatherQueries = {
     chikmagalur: { view: 'chikmagalur', query: 'chikmagalur' },
     munnar: { view: 'munnar', query: 'munnar' },
     mysore: { view: 'mysore', query: 'mysore' },
-    nandihills: { view: 'nandihills', query: 'nandi hills' },
+    nandihills: { view: 'nandihills', query: '13.3701,77.6842' },
     ooty: { view: 'ooty', query: 'ooty' },
-    papikondhalu: { view: 'papikondhalu', query: 'papikondalu hills' },
+    papikondhalu: { view: 'papikondhalu', query: '17.4823,81.4868' },
     pondicherry: { view: 'pondicherry', query: 'pondicherry' },
     rajahmundry: { view: 'rajahmundry', query: 'rajahmundry' },
     tirupati: { view: 'tirupati', query: 'tirupati' },
     trissur: { view: 'trissur', query: 'trissur' },
     trivandrum: { view: 'trivandrum', query: 'trivandrum' },
-    vanjangi: { view: 'vanjangi', query: 'vanjangi hills' },
+    vanjangi: { view: 'vanjangi', query: '18.0467,82.6492' },
     vijayawada: { view: 'vijayawada', query: 'vijayawada' },
     vizag: { view: 'vizag', query: 'visakhapatnam' },
     warangal: { view: 'warangal', query: 'warangal' },
-    wayanad: { view: 'wayanad', query: 'kerala' }
+    wayanad: { view: 'wayanad', query: '11.6854,76.1320' }
 };
 
 Object.entries(destinationWeatherQueries).forEach(([route, { view, query }]) => {
@@ -183,4 +262,8 @@ app.get('/kerala', function (req, res) {
 
 
 
-app.listen(3002);
+if (!process.env.VERCEL && require.main === module) {
+    app.listen(3002);
+}
+
+module.exports = app;

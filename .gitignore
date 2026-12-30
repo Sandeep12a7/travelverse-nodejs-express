@@ -4,3 +4,9 @@ key1.json
 .env
 .env.*
 !.env.example
+.vercel
+node_modules/
+
+.vercel
+.env*
+!.env.example

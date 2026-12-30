@@ -1,0 +1,10 @@
+.env
+.env.*
+**/.env
+**/.env.*
+key1.json
+**/key1.json
+*.pem
+node_modules
+.git
+.vercel
