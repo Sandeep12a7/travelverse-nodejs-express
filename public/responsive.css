@@ -1,0 +1,312 @@
+/* Responsive fixes: stop fixed-pixel layouts from overflowing or overlapping on smaller screens. */
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+img, video {
+    max-width: 100%;
+}
+
+/* ---------- Login and signup ---------- */
+@media (max-width: 700px) {
+    body:has(fieldset) {
+        margin: 0;
+        min-height: 100vh;
+    }
+    fieldset {
+        left: auto !important;
+        top: 0 !important;
+        margin: 170px auto 40px !important;
+        width: min(350px, calc(100vw - 32px)) !important;
+        height: auto !important;
+        min-height: 450px;
+        box-sizing: border-box;
+    }
+    fieldset .d1 {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 420px;
+        box-sizing: border-box;
+        padding-bottom: 24px;
+    }
+    fieldset #p1 {
+        left: 0 !important;
+        right: 0;
+        text-align: center;
+        font-size: clamp(40px, 13vw, 60px);
+        white-space: nowrap;
+    }
+    fieldset .d2 label {
+        display: inline-block;
+    }
+    fieldset input#c,
+    fieldset input#d {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    fieldset .a1 {
+        margin-left: 0 !important;
+        display: inline-block;
+        padding-right: 28px;
+        position: relative;
+    }
+    fieldset .a1 .material-symbols-outlined {
+        left: auto;
+        right: 0;
+        top: 0;
+    }
+    fieldset .line {
+        text-align: center;
+    }
+}
+
+/* ---------- States page and state pages: card grids ---------- */
+body:has(> #ap),
+body:has(> form > #ap) {
+    height: auto !important;
+    min-height: 100vh;
+}
+body:has(> #ap) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+    gap: 26px 40px;
+    padding: 0 20px 40px;
+    box-sizing: border-box;
+}
+body:has(> form > #ap) > form {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: flex-start;
+    gap: 26px 40px;
+    padding: 40px 20px 40px;
+    box-sizing: border-box;
+    min-height: 100vh;
+}
+body:has(> #ap) > .video-background {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+}
+body:has(> #ap) > .video-background video {
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+}
+body:has(> #ap) > #nav,
+body:has(> form > #ap) > form > #nav {
+    flex: 0 0 100%;
+    position: relative;
+    height: 90px;
+}
+body:has(> #ap) > hr,
+body:has(> form > #ap) > form > hr {
+    flex: 0 0 100%;
+    width: 100%;
+    margin: -20px 0 30px;
+    top: 0 !important;
+    box-sizing: border-box;
+}
+body:has(> #ap) > div[id]:not(.video-background):not(#nav),
+body:has(> form > #ap) > form > div[id]:not(#nav) {
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    width: min(420px, calc(100vw - 40px)) !important;
+    height: 295px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 22px;
+}
+body:has(> #ap) img[id="apimg"],
+body:has(> form > #ap) img[id="apimg"] {
+    position: static !important;
+    width: min(350px, calc(100% - 40px)) !important;
+    height: 180px !important;
+    object-fit: cover;
+    border-radius: 8px;
+}
+body:has(> #ap) div[id] > a,
+body:has(> form > #ap) div[id] > a {
+    position: static;
+    margin-top: auto;
+    margin-bottom: 20px;
+}
+body:has(> #ap) div[id]:not(#nav) > a > button,
+body:has(> form > #ap) div[id]:not(#nav) > a > button,
+body:has(> form > #ap) div[id] > button {
+    position: static !important;
+    left: auto !important;
+    bottom: auto !important;
+}
+body:has(> form > #ap) div[id] > button {
+    margin-top: auto;
+    margin-bottom: 20px;
+}
+/* header on the states page */
+body:has(> #ap) #nav p {
+    margin: 0;
+}
+body:has(> #ap) #p1 {
+    top: 14px !important;
+}
+body:has(> #ap) #p2 {
+    top: 36px !important;
+}
+body:has(> #ap) #btn {
+    position: absolute !important;
+    left: auto !important;
+    right: 24px;
+    top: 24px;
+}
+@media (max-width: 760px) {
+    body:has(> #ap) #nav {
+        height: 120px;
+    }
+    body:has(> #ap) #btn {
+        top: 8px;
+        right: 12px;
+    }
+    body:has(> #ap) #p1 {
+        left: 20px !important;
+        top: 44px !important;
+        font-size: 44px;
+    }
+    body:has(> #ap) #p2 {
+        left: 22px !important;
+        top: 98px !important;
+        font-size: 22px;
+    }
+}
+
+/* ---------- Destination pages ---------- */
+#nav:has(#i2),
+form:has(> #i2) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    justify-items: center;
+    align-items: stretch;
+    gap: 30px 40px;
+    padding: 160px 16px 48px;
+    box-sizing: border-box;
+    position: relative;
+}
+#nav:has(#i2) > br,
+form:has(> #i2) > br {
+    display: none;
+}
+#nav:has(#i2) > hr,
+form:has(> #i2) > hr {
+    position: absolute !important;
+    top: 78px !important;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+#nav:has(#i2) > #p1,
+form:has(> #i2) > #p1 {
+    top: 8px !important;
+}
+#i1, #i2, #i3, #i4 {
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: auto !important;
+    margin: 0 !important;
+    box-sizing: border-box;
+    max-width: 100%;
+}
+#i1 {
+    grid-column: 1 / -1;
+    width: min(450px, 100%) !important;
+    height: auto !important;
+    min-height: 0;
+    padding: 35px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+#i1 #apimg {
+    position: static !important;
+    width: 100% !important;
+    max-width: 380px;
+    height: auto !important;
+    display: block;
+}
+#i2 {
+    grid-column: 1 / -1;
+    width: min(1030px, 100%) !important;
+    height: auto !important;
+    padding: 30px 40px !important;
+}
+#i2 hr,
+#i3 hr,
+#i4 hr {
+    width: 100% !important;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+#i3, #i4 {
+    justify-self: stretch;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    width: min(460px, 100%) !important;
+    height: auto !important;
+    min-height: 330px;
+}
+#i3 .icon img {
+    max-width: 120px;
+    height: auto;
+}
+@media (max-width: 600px) {
+    #nav:has(#i2),
+    form:has(> #i2) {
+        padding-top: 120px;
+        gap: 22px;
+    }
+    #nav:has(#i2) > #p1,
+    form:has(> #i2) > #p1 {
+        left: 20px !important;
+        font-size: 44px;
+    }
+    #i1 {
+        padding: 18px;
+    }
+    #i2, #i3, #i4 {
+        padding: 22px 18px !important;
+    }
+    #i2 {
+        font-size: 15px;
+    }
+    #nav:has(#i2),
+    form:has(> #i2) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #i3, #i4 {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 600px) {
+    #nav:has(#i2) > #p1,
+    form:has(> #i2) > #p1 {
+        font-size: clamp(30px, 9.5vw, 44px);
+        white-space: nowrap;
+    }
+}
+
+/* State pages: the cards sit directly under <body> (the wrapper <form> is closed early by a nested form). */
+body:has(> #ap):not(:has(> .video-background)) {
+    padding-top: 50px;
+}
